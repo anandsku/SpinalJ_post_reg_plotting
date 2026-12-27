@@ -7,7 +7,7 @@ Purpose:
     Map registered cell coordinates into SpinalJ atlas region IDs using segment-level
     annotation masks, then summarize laminar (combined lamina I–X) cell counts.
     Also renders cell locations in atlas coordinates on a gray-matter / white-matter
-    segment mask backdrop (high-DPI PNG).
+    segment mask backdrop (high-DPI PNG and PDF per figure).
 
 Inputs (assign_cells_to_spinalj_regions):
     cell_csv_path           : str — CSV with Cell, X, Y, Reference section, scaling factor.
@@ -36,7 +36,7 @@ Outputs:
     plot_laminar_counts_bar, plot_cells_on_spinalj_matter_backdrop,
     plot_cells_on_lamina_color_backdrop,
     plot_cell_kde_on_spinalj_backdrop, and plot_cell_kde_fraction_of_max_on_spinalj_backdrop
-    each write a high-DPI PNG path in their return dict.
+    each write high-DPI PNG and PDF paths (output_png, output_pdf) in their return dict.
     process_spinalj_by_reference_segment runs assignment once and writes CSVs/plots per
     reference segment. Outputs go under outputdir (default: <cell_csv parent>/output)
     using fixed basenames; each file gets _<segment> before the extension.
@@ -102,7 +102,7 @@ Process:
     classify GM vs WM by parent chain.
 
 Prompt preceding this version:
-    Require explicit atlas_dir in batch API; align with caller path edits (settings/output).
+    Please modify the code so that paths don't break: paths are now derived from the script location instead of hard-coded absolute paths (working folder moved to Py/GH_SpinalJ_post_reg_plotting/).
 
 Python environment: /research/groups/bikoffgrp/home/common/AK_python_envs/general_analysis
 """
@@ -121,16 +121,26 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import matplotlib as mpl
 import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
+
+mpl.rcParams.update(
+    {
+        "text.usetex": False,
+        "svg.fonttype": "none",
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+    }
+)
 import numpy as np
 import pandas as pd
 from PIL import Image
 from scipy import ndimage as ndi
 
-DEFAULT_ATLAS_DIR = (
-    "/research/groups/bikoffgrp/home/common/AK_RD_IS/code_AK/Py/spinal_registration/"
-    "atlas_data/useful_atlas_data"
+# Resolved relative to this file (<spinal_registration>/functions/) so it survives folder moves.
+DEFAULT_ATLAS_DIR = str(
+    Path(__file__).resolve().parent.parent / "atlas_data" / "useful_atlas_data"
 )
 ATLAS_REGIONS_FILENAME = "Atlas_Regions.csv"
 SEGMENTS_FILENAME = "Segments.csv"
@@ -196,6 +206,24 @@ COMBINED_LAMINA_ORDER: tuple[str, ...] = (
 )
 
 PathLike = Union[str, os.PathLike[str]]
+
+
+def _save_figure_png_and_pdf(
+    fig: plt.Figure,
+    output_png: PathLike,
+    *,
+    dpi: int,
+    bbox_inches: str = "tight",
+    facecolor: str = "white",
+) -> tuple[Path, Path]:
+    """Write PNG and companion PDF paths (pdf.fonttype 42 for editable text in Illustrator)."""
+    out_png = Path(output_png)
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    out_pdf = out_png.with_suffix(".pdf")
+    save_kw = {"dpi": dpi, "bbox_inches": bbox_inches, "facecolor": facecolor}
+    fig.savefig(out_png, **save_kw)
+    fig.savefig(out_pdf, **save_kw)
+    return out_png, out_pdf
 RGB = tuple[float, float, float]
 
 
@@ -567,7 +595,7 @@ def _spinalj_plot_settings_default_display(value: Any, *, param: str) -> str:
 def spinalj_plot_settings_rows() -> list[dict[str, str]]:
     """Rows for spinalj_plot_settings.csv (Parameter, Default, User_value, Description)."""
     spec: list[tuple[str, Any, str]] = [
-        ("plot_dpi", DEFAULT_PLOT_DPI, "Matplotlib savefig DPI for all PNG outputs"),
+        ("plot_dpi", DEFAULT_PLOT_DPI, "Matplotlib savefig DPI for all PNG/PDF plot outputs"),
         (
             "kernel_width_fraction",
             DEFAULT_KERNEL_WIDTH_FRACTION,
@@ -2083,9 +2111,7 @@ def _save_kde_contour_backdrop_png(
     draw_atlas_scale_bar(ax, width, height)
     fig.tight_layout()
 
-    out_path = Path(output_png)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=dpi, bbox_inches="tight", facecolor="white")
+    out_png, _out_pdf = _save_figure_png_and_pdf(fig, output_png, dpi=dpi)
     plt.close(fig)
 
 
@@ -2097,8 +2123,10 @@ def _kde_plot_result_metadata(
     dpi: int,
     extra: dict[str, Any],
 ) -> dict[str, Any]:
+    out_png = Path(output_png)
     base = {
-        "output_png": str(Path(output_png)),
+        "output_png": str(out_png),
+        "output_pdf": str(out_png.with_suffix(".pdf")),
         "segment": ctx["segment_label"],
         "segment_frame_index": ctx["frame_idx"],
         "n_cells": int(len(ctx["plot_df"])),
@@ -2140,13 +2168,12 @@ def plot_laminar_counts_bar(
     ax.grid(axis="y", linestyle=":", alpha=0.5)
     fig.tight_layout()
 
-    out_path = Path(output_png)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=dpi, bbox_inches="tight", facecolor="white")
+    out_png, out_pdf = _save_figure_png_and_pdf(fig, output_png, dpi=dpi)
     plt.close(fig)
 
     return {
-        "output_png": str(out_path),
+        "output_png": str(out_png),
+        "output_pdf": str(out_pdf),
         "dpi": dpi,
         "total_cells": int(total_cells),
         "lamina_labels": counts.index.astype(str).tolist(),
@@ -2432,13 +2459,12 @@ def _plot_cells_on_lamina_color_backdrop(
     draw_atlas_scale_bar(ax, width, height)
     fig.tight_layout()
 
-    out_path = Path(output_png)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=dpi, bbox_inches="tight", facecolor="white")
+    out_png, out_pdf = _save_figure_png_and_pdf(fig, output_png, dpi=dpi)
     plt.close(fig)
 
     result: dict[str, Any] = {
-        "output_png": str(out_path),
+        "output_png": str(out_png),
+        "output_pdf": str(out_pdf),
         "segment": segment_label,
         "lamina_backdrop": "combined_lamina_separable_tab10",
         "matter_backdrop_mode": matter_backdrop_mode,
@@ -2645,13 +2671,12 @@ def plot_cells_on_spinalj_matter_backdrop(
     draw_atlas_scale_bar(ax, width, height)
     fig.tight_layout()
 
-    out_path = Path(output_png)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=dpi, bbox_inches="tight", facecolor="white")
+    out_png, out_pdf = _save_figure_png_and_pdf(fig, output_png, dpi=dpi)
     plt.close(fig)
 
     return {
-        "output_png": str(out_path),
+        "output_png": str(out_png),
+        "output_pdf": str(out_pdf),
         "segment": segment_label,
         "segment_frame_index": frame_idx,
         "n_cells_plotted": int(len(plot_df)),

@@ -21,20 +21,24 @@ Inputs (edit paths below — all required except optional overrides noted):
     outputdir (optional explicit path; default None → <cell_csv parent>/output)
 
 Outputs:
-    Per-segment CSVs and PNGs under outputdir; console summary via _print_summary.
+    Per-segment CSVs and PNG/PDF plots under outputdir; console summary via _print_summary.
 
 Associated code:
     Function module: spinal_registration/functions/plot_contours_lanimar_counts_spinalj.py
 
 Process:
     process_spinalj_by_reference_segment() with validated atlas_dir → print summaries.
+
+Prompt preceding this version:
+    Please modify the code so that paths don't break: paths are now derived from the script location instead of hard-coded absolute paths (working folder moved to Py/GH_SpinalJ_post_reg_plotting/).
+
+Python environment: /research/groups/bikoffgrp/home/common/AK_python_envs/general_analysis
 """
 
 from __future__ import annotations
 
 import os
 import sys
-from pathlib import Path
 from typing import Any
 
 _this_dir = os.path.dirname(os.path.abspath(__file__))
@@ -53,13 +57,12 @@ from functions.plot_contours_lanimar_counts_spinalj import (  # noqa: E402
     process_spinalj_by_reference_segment,
 )
 
-_REPO_ROOT = Path(_spinal_root)
-
-# --- Paths (relative to spinal_registration package root) ---
-cell_csv_path = _REPO_ROOT / "test_data" / "cell_loc_and_metadata.csv"
-plot_settings_csv = _REPO_ROOT / "test_data" / "spinalj_plot_settings.csv"
-atlas_dir = _REPO_ROOT / "atlas_data" / "useful_atlas_data"
-outputdir = _REPO_ROOT / "test_data" / "output"
+# --- Paths (derived from this file's location: <spinal_registration>/callers/) ---
+# Edit any of these to point elsewhere; absolute paths are also fine.
+cell_csv_path = os.path.join(_spinal_root, "test_data", "cell_loc_and_metadata.csv")
+plot_settings_csv = os.path.join(_spinal_root, "test_data", "spinalj_plot_settings.csv")
+atlas_dir = os.path.join(_spinal_root, "atlas_data", "useful_atlas_data")
+outputdir = os.path.join(_spinal_root, "test_data", "output")
 
 
 def _print_segment_summary(segment: str, seg_result: dict[str, Any]) -> None:
@@ -99,18 +102,45 @@ def _print_segment_summary(segment: str, seg_result: dict[str, Any]) -> None:
     kde_frac_outline = seg_result["kde_fraction_max_matter_outline_plot"]
     kde_frac_filled = seg_result["kde_fraction_max_outline_filled_plot"]
 
-    print(f"  Wrote GM/WM scatter backdrop: {scatter['output_png']}")
-    print(f"  Wrote GM/WM scatter + outlines: {scatter_outline['output_png']}")
-    print(f"  Wrote GM/WM scatter outline-filled: {scatter_filled['output_png']}")
-    print(f"  Wrote lamina color backdrop: {lamina_color['output_png']}")
-    print(f"  Wrote lamina color + outlines: {lamina_color_outline['output_png']}")
-    print(f"  Wrote laminar bar plot: {bar['output_png']}")
-    print(f"  Wrote KDE percentile contours: {kde_pct['output_png']}")
-    print(f"  Wrote KDE percentile + outlines: {kde_pct_outline['output_png']}")
-    print(f"  Wrote KDE percentile outline-filled: {kde_pct_filled['output_png']}")
-    print(f"  Wrote KDE fraction-of-max contours: {kde_frac['output_png']}")
-    print(f"  Wrote KDE fraction-of-max + outlines: {kde_frac_outline['output_png']}")
-    print(f"  Wrote KDE fraction-of-max outline-filled: {kde_frac_filled['output_png']}")
+    print(f"  Wrote GM/WM scatter backdrop: {scatter['output_png']} | {scatter['output_pdf']}")
+    print(
+        f"  Wrote GM/WM scatter + outlines: {scatter_outline['output_png']} | "
+        f"{scatter_outline['output_pdf']}"
+    )
+    print(
+        f"  Wrote GM/WM scatter outline-filled: {scatter_filled['output_png']} | "
+        f"{scatter_filled['output_pdf']}"
+    )
+    print(
+        f"  Wrote lamina color backdrop: {lamina_color['output_png']} | "
+        f"{lamina_color['output_pdf']}"
+    )
+    print(
+        f"  Wrote lamina color + outlines: {lamina_color_outline['output_png']} | "
+        f"{lamina_color_outline['output_pdf']}"
+    )
+    print(f"  Wrote laminar bar plot: {bar['output_png']} | {bar['output_pdf']}")
+    print(f"  Wrote KDE percentile contours: {kde_pct['output_png']} | {kde_pct['output_pdf']}")
+    print(
+        f"  Wrote KDE percentile + outlines: {kde_pct_outline['output_png']} | "
+        f"{kde_pct_outline['output_pdf']}"
+    )
+    print(
+        f"  Wrote KDE percentile outline-filled: {kde_pct_filled['output_png']} | "
+        f"{kde_pct_filled['output_pdf']}"
+    )
+    print(
+        f"  Wrote KDE fraction-of-max contours: {kde_frac['output_png']} | "
+        f"{kde_frac['output_pdf']}"
+    )
+    print(
+        f"  Wrote KDE fraction-of-max + outlines: {kde_frac_outline['output_png']} | "
+        f"{kde_frac_outline['output_pdf']}"
+    )
+    print(
+        f"  Wrote KDE fraction-of-max outline-filled: {kde_frac_filled['output_png']} | "
+        f"{kde_frac_filled['output_pdf']}"
+    )
 
 
 def _print_summary(result: dict[str, Any]) -> None:
@@ -125,10 +155,10 @@ def _print_summary(result: dict[str, Any]) -> None:
 
 def main() -> None:
     result = process_spinalj_by_reference_segment(
-        str(cell_csv_path),
-        str(atlas_dir),
-        outputdir=str(outputdir),
-        plot_settings_csv=str(plot_settings_csv),
+        cell_csv_path,
+        atlas_dir,
+        outputdir=outputdir,
+        plot_settings_csv=plot_settings_csv,
     )
     _print_summary(result)
     print("\nDone.")

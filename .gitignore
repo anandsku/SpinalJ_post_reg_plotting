@@ -1,0 +1,17 @@
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Generated outputs
+spinal_registration/test_data/output/
+
+# Previous versions and scratch
+spinal_registration/old/
+
+# Large full atlas (only useful_atlas_data/ is tracked)
+spinal_registration/atlas_data/*
+!spinal_registration/atlas_data/useful_atlas_data/
+
+# OS files
+Thumbs.db
+.DS_Store
